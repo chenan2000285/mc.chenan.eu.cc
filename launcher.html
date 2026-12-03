@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Minecraft 1.12.2 · 云存档</title>
+<style>
+  :root{
+    --btn:#8b8b8b; --btn-hi:#a8a8a8; --btn-lo:#555; --txt:#fff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;overflow:hidden;color:#fff;
+    font-family:"Minecraft","Courier New",monospace;
+    background:#6b4a33;
+    user-select:none;
+  }
+  #dirt{position:fixed;inset:0;image-rendering:pixelated;background-repeat:repeat;background-size:64px 64px;z-index:0}
+  #shade{position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:1}
+
+  .screen{position:relative;z-index:2;height:100%;display:flex;align-items:center;justify-content:center;padding:18px}
+  .panel{
+    width:100%;max-width:420px;
+    background:rgba(0,0,0,.72);
+    border:2px solid #000;
+    box-shadow:inset 0 0 0 2px #555, 0 8px 30px rgba(0,0,0,.5);
+    padding:22px 20px 18px;
+  }
+  .logo{
+    margin:0 0 2px;font-size:clamp(26px,9vw,38px);letter-spacing:3px;text-align:center;
+    color:#e8e8e8;text-shadow:3px 3px 0 #3a3a3a, 0 0 22px rgba(255,255,255,.12);
+    font-weight:700;
+  }
+  .sub{margin:0 0 18px;text-align:center;font-size:12px;color:#bdbdbd;letter-spacing:2px;text-shadow:2px 2px 0 #000}
+  .lbl{display:block;margin:12px 0 6px;font-size:13px;color:#d9d9d9;text-shadow:2px 2px 0 #000}
+  .inp{
+    width:100%;height:42px;padding:0 10px;
+    background:#000;color:#fff;border:2px solid #a0a0a0;
+    font-family:inherit;font-size:15px;outline:none;
+  }
+  .inp:focus{border-color:#fff}
+  .btn{
+    position:relative;display:block;width:100%;height:44px;margin-top:12px;
+    background:var(--btn);border:2px solid #000;color:#fff;
+    font-family:inherit;font-size:15px;letter-spacing:1px;
+    text-shadow:2px 2px 0 #383838;cursor:pointer;
+    box-shadow:inset 2px 2px 0 var(--btn-hi), inset -2px -2px 0 var(--btn-lo);
+  }
+  .btn:hover,.btn:active{background:#7d8fa3;border-color:#fff;color:#ffffa0}
+  .btn.sec{background:#6e6e6e}
+  .btn[disabled]{opacity:.55;pointer-events:none}
+  .msg{min-height:18px;margin-top:12px;font-size:12px;line-height:1.5;color:#ff8080;text-shadow:1px 1px 0 #000;text-align:center}
+  .msg.ok{color:#7ee07e}
+  .hint{margin-top:10px;font-size:11px;line-height:1.6;color:#9a9a9a;text-align:center;text-shadow:1px 1px 0 #000}
+  .hidden{display:none!important}
+
+  /* 游戏全屏 */
+  #gameWrap{position:fixed;inset:0;z-index:5;background:#000}
+  #frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+  #hud{
+    position:absolute;left:0;right:0;top:0;z-index:6;
+    display:flex;align-items:center;gap:8px;
+    padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));
+    background:linear-gradient(180deg,rgba(0,0,0,.72),rgba(0,0,0,0));
+    font-size:11px;color:#cfcfcf;
+    pointer-events:none;
+  }
+  #hud .who{pointer-events:none;text-shadow:1px 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hud .sp{flex:1}
+  .mini{
+    pointer-events:auto;height:30px;padding:0 10px;
+    background:rgba(60,60,60,.85);border:2px solid #000;color:#fff;
+    font-family:inherit;font-size:11px;text-shadow:1px 1px 0 #000;
+    box-shadow:inset 1px 1px 0 rgba(255,255,255,.25);
+  }
+  .mini:active{background:#7d8fa3}
+
+  /* 存档选择弹窗 */
+  #modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);padding:18px}
+  #modal .panel{max-width:400px}
+  #modal h2{margin:0 0 10px;font-size:17px;text-align:center;text-shadow:2px 2px 0 #000}
+  #modal p{margin:0;font-size:12.5px;line-height:1.7;color:#d0d0d0;text-shadow:1px 1px 0 #000;text-align:center}
+  #modal .time{color:#ffd76e}
+  #spin{margin:14px auto 4px;width:22px;height:22px;border:3px solid #555;border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="dirt"></div><div id="shade"></div>
+
+<div class="screen" id="loginScreen">
+  <div class="panel">
+    <h1 class="logo">MINECRAFT</h1>
+    <p class="sub">1.12.2 云存档版 · 中文</p>
+
+    <label class="lbl" for="user">玩家名</label>
+    <input class="inp" id="user" maxlength="32" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="随便输入一个名字">
+
+    <label class="lbl" for="pass">密码</label>
+    <input class="inp" id="pass" type="password" maxlength="64" autocomplete="current-password" placeholder="随便输入一个密码">
+
+    <button class="btn" id="btnLogin">登 录</button>
+    <button class="btn sec" id="btnReg">注册新账号</button>
+    <div class="msg" id="msg"></div>
+    <div class="hint">第一次来请先注册；账号和存档会同步到云端，换设备也能接着玩。</div>
+  </div>
+</div>
+
+<div class="hidden" id="gameWrap">
+  <div id="hud">
+    <span class="who" id="hudWho">未登录</span>
+    <span class="sp"></span>
+    <button class="mini" id="btnSync">保存</button>
+    <button class="mini" id="btnOut">退出</button>
+  </div>
+  <iframe id="frame" src="index.html" allow="fullscreen; autoplay; clipboard-write; gamepad" allowfullscreen></iframe>
+</div>
+
+<div id="modal" class="hidden">
+  <div class="panel">
+    <h2 id="modalTitle">云端存档</h2>
+    <p id="modalText"></p>
+    <div id="modalSpin"></div>
+    <div id="modalBtns"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ========== 配置 ========== */
+var CFG = {
+  url: 'https://bjeltfyiqwmnsbpdynmf.supabase.co',
+  key: 'sb_publishable_BNYrupI6foPTMuCk3hGC-A_DNhOhsqh',
+  db: '_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_1_12_2_worlds',
+  store: 'filesystem',
+  slot: 'main',
+  chunkChars: 2 * 1024 * 1024,   // 每片 2MB 文本
+  autoSaveMs: 120000,            // 每 2 分钟自动上传
+  ls: 'mccloud.auth'
+};
+
+var S = { user: '', hash: '', timer: 0, syncing: false, lastSync: 0, dirty: false };
+
+/* ---------- 小工具 ---------- */
+function $(id){ return document.getElementById(id); }
+function setMsg(t, ok){ var e=$('msg'); e.textContent=t||''; e.className='msg'+(ok?' ok':''); }
+function nowStr(){
+  var d=new Date(), p=function(n){return (n<10?'0':'')+n;};
+  return p(d.getHours())+':'+p(d.getMinutes());
+}
+function fmtTime(s){
+  if(!s) return '';
+  var d=new Date(s); if(isNaN(d.getTime())) return String(s);
+  var p=function(n){return (n<10?'0':'')+n;};
+  return (d.getMonth()+1)+'月'+d.getDate()+'日 '+p(d.getHours())+':'+p(d.getMinutes());
+}
+function fmtSize(n){
+  n=Number(n)||0;
+  if(n<1024) return n+' B';
+  if(n<1048576) return (n/1024).toFixed(1)+' KB';
+  return (n/1048576).toFixed(1)+' MB';
+}
+
+/* ---------- 泥土背景（16x16 像素，原版色系） ---------- */
+(function dirt(){
+  var c=document.createElement('canvas'); c.width=c.height=16;
+  var ctx=c.getContext('2d');
+  var cols=['#866043','#79553a','#6b4a33','#8f6a4a','#5e412d','#7f5b3f','#916b4b','#704c35'];
+  for(var y=0;y<16;y++)for(var x=0;x<16;x++){
+    ctx.fillStyle=cols[(x*7+y*13+((x*x+y*y)%5))%cols.length];
+    ctx.fillRect(x,y,1,1);
+  }
+  // 一些深色斑点，模拟原版泥土颗粒
+  for(var i=0;i<22;i++){
+    var rx=(i*37)%16, ry=(i*53)%16;
+    ctx.fillStyle= i%3===0?'#4f3626':'#9c7654';
+    ctx.fillRect(rx,ry,1,1);
+  }
+  $('dirt').style.backgroundImage='url('+c.toDataURL()+')';
+})();
+
+/* ---------- 云接口 ---------- */
+function rpc(name, body){
+  return fetch(CFG.url+'/rest/v1/rpc/'+name,{
+    method:'POST',
+    headers:{'apikey':CFG.key,'Authorization':'Bearer '+CFG.key,'Content-Type':'application/json'},
+    body:JSON.stringify(body||{})
+  }).then(function(r){
+    return r.text().then(function(t){
+      var j=null; try{ j=t?JSON.parse(t):null; }catch(e){ j=null; }
+      if(!r.ok){
+        var m=(j&&(j.message||j.details||j.hint))||t||('HTTP '+r.status);
+        throw new Error(String(m).replace(/^.*?:\s*/,'')||('HTTP '+r.status));
+      }
+      return j;
+    });
+  });
+}
+
+function sha256(str){
+  if(!(window.crypto&&crypto.subtle)) return Promise.reject(new Error('当前浏览器不支持加密接口，请用 Chrome/Edge'));
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function(b){
+    var a=new Uint8Array(b), s='';
+    for(var i=0;i<a.length;i++) s+=(a[i]<16?'0':'')+a[i].toString(16);
+    return s;
+  });
+}
+function passHash(u,p){
+  return sha256('mccloud|'+u.trim().toLowerCase()+'|'+p);
+}
+
+/* ---------- base64 ---------- */
+function toB64(u8){
+  var s='', CH=0x8000;
+  for(var i=0;i<u8.length;i+=CH){
+    s+=String.fromCharCode.apply(null, u8.subarray(i,i+CH));
+  }
+  return btoa(s);
+}
+function fromB64(str){
+  var bin=atob(str), u8=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  return u8;
+}
+
+/* ---------- gzip ---------- */
+function gzip(bytes){
+  if(typeof CompressionStream==='undefined') return Promise.resolve({plain:bytes});
+  var cs=new CompressionStream('gzip');
+  return new Response(new Blob([bytes]).stream().pipeThrough(cs)).arrayBuffer()
+    .then(function(ab){ return {plain:new Uint8Array(ab)}; });
+}
+function gunzip(bytes){
+  if(typeof DecompressionStream==='undefined') return Promise.resolve(bytes);
+  var ds=new DecompressionStream('gzip');
+  return new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer()
+    .then(function(ab){ return new Uint8Array(ab); });
+}
+
+/* ---------- IndexedDB 存取 ---------- */
+function openIDB(){
+  return new Promise(function(res,rej){
+    var r=indexedDB.open(CFG.db,1);
+    r.onupgradeneeded=function(){
+      var db=r.result;
+      if(!db.objectStoreNames.contains(CFG.store)) db.createObjectStore(CFG.store,{keyPath:'path'});
+    };
+    r.onsuccess=function(){ res(r.result); };
+    r.onerror=function(){ rej(r.error); };
+  });
+}
+
+function dumpWorlds(){
+  return openIDB().then(function(db){
+    return new Promise(function(res,rej){
+      var out=[];
+      var tx=db.transaction(CFG.store,'readonly');
+      var req=tx.objectStore(CFG.store).openCursor();
+      req.onerror=function(){ db.close(); rej(req.error); };
+      req.onsuccess=function(){
+        var c=req.result;
+        if(!c){ db.close(); res(out); return; }
+        var v=c.value||{}, d=v.data, u8=null;
+        if(d instanceof ArrayBuffer) u8=new Uint8Array(d);
+        else if(d && d.buffer) u8=new Uint8Array(d.buffer,d.byteOffset||0,d.byteLength);
+        out.push([v.path||'', u8?toB64(u8):'']);
+        c.continue();
+      };
+    });
+  });
+}
+
+function restoreWorlds(items){
+  return openIDB().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(CFG.store,'readwrite');
+      var st=tx.objectStore(CFG.store);
+      st.clear();
+      for(var i=0;i<items.length;i++){
+        var rec=items[i];
+        if(!rec || typeof rec[0]!=='string') continue;
+        st.put({path:rec[0], data:rec[1]?fromB64(rec[1]):new Uint8Array(0)});
+      }
+      tx.oncomplete=function(){ db.close(); res(); };
+      tx.onerror=function(){ db.close(); rej(tx.error); };
+      tx.onabort=function(){ db.close(); rej(tx.error||new Error('abort')); };
+    });
+  });
+}
+
+/* ---------- 上传 / 下载 ---------- */
+function uploadSave(){
+  if(!S.user) return Promise.resolve({ok:false,err:'noauth'});
+  return dumpWorlds().then(function(items){
+    if(!items.length) return {ok:true,empty:true,items:0};
+    var raw=JSON.stringify({v:1,t:Date.now(),items:items});
+    return gzip(new TextEncoder().encode(raw)).then(function(g){
+      var b=toB64(g.plain);
+      var chunks=[], i;
+      for(i=0;i<b.length;i+=CFG.chunkChars) chunks.push(b.slice(i,i+CFG.chunkChars));
+      if(!chunks.length) chunks.push('');
+      var chain=Promise.resolve();
+      chunks.forEach(function(part,idx){
+        chain=chain.then(function(){
+          return rpc('mc_save_put',{p_user:S.user,p_hash:S.hash,p_slot:CFG.slot,p_chunk:idx,p_data:part});
+        });
+      });
+      return chain.then(function(){
+        return rpc('mc_save_commit',{
+          p_user:S.user,p_hash:S.hash,p_slot:CFG.slot,
+          p_chunks:chunks.length,p_size:b.length
+        });
+      }).then(function(){
+        S.lastSync=Date.now(); S.dirty=false;
+        return {ok:true,items:items.length,chunks:chunks.length,size:b.length};
+      });
+    });
+  });
+}
+
+function downloadSave(){
+  return rpc('mc_save_meta_get',{p_user:S.user,p_hash:S.hash,p_slot:CFG.slot}).then(function(m){
+    if(!m || m.empty) return null;
+    var parts=[], i=0;
+    function next(){
+      if(i>=m.chunks) return Promise.resolve(parts.join(''));
+      var idx=i++;
+      return rpc('mc_save_chunk',{p_user:S.user,p_hash:S.hash,p_slot:CFG.slot,p_chunk:idx})
+        .then(function(r){
+          if(!r||!r.ok) throw new Error('分片缺失');
+          parts.push(r.data);
+          return next();
+        });
+    }
+    return next().then(function(b){
+      return gunzip(fromB64(b)).then(function(u8){
+        var obj=JSON.parse(new TextDecoder().decode(u8));
+        return {items:obj.items||[], updated:m.updated, size:m.size};
+      });
+    });
+  });
+}
+
+/* ---------- 界面状态 ---------- */
+function busy(on, text){
+  ['btnLogin','btnReg'].forEach(function(id){ $(id).disabled=!!on; });
+  if(text!==undefined) setMsg(text||'', false);
+}
+
+function enterGame(){
+  $('loginScreen').classList.add('hidden');
+  $('gameWrap').classList.remove('hidden');
+  $('hudWho').textContent = '账号 '+S.user + (S.lastSync? ' · 云端 '+nowStr() : '');
+  if(S.timer) clearInterval(S.timer);
+  S.timer=setInterval(function(){
+    if(document.hidden) return;
+    autoSync(true);
+  }, CFG.autoSaveMs);
+  setTimeout(function(){ if(!document.hidden) autoSync(true); }, 15000);
+}
+
+function leaveGame(){
+  if(S.timer){ clearInterval(S.timer); S.timer=0; }
+  $('gameWrap').classList.add('hidden');
+  $('loginScreen').classList.remove('hidden');
+  $('frame').src='index.html';
+  S.user=''; S.hash=''; S.lastSync=0;
+  try{ localStorage.removeItem(CFG.ls); }catch(e){}
+  $('user').value=''; $('pass').value='';
+  setMsg('已退出登录', true);
+}
+
+var lastLocalCheck=0;
+function autoSync(force){
+  if(!S.user || S.syncing) return;
+  S.syncing=true;
+  var t0=Date.now();
+  uploadSave().then(function(r){
+    if(r && r.ok && !r.empty){
+      S.lastSync=Date.now();
+      $('hudWho').textContent='账号 '+S.user+' · 云端 '+nowStr();
+    }
+  }).catch(function(e){
+    console.warn('auto sync failed',e);
+  }).then(function(){
+    S.syncing=false;
+  });
+}
+
+/* ---------- 保存 / 退出按钮 ---------- */
+$('btnSync').addEventListener('click', function(){
+  if(!S.user) return;
+  var b=this; b.textContent='…';
+  uploadSave().then(function(r){
+    b.textContent='保存';
+    if(r && r.ok){
+      flash('已上传云端 '+fmtSize(r.size||0));
+    }else{
+      flash('上传失败');
+    }
+  }).catch(function(e){
+    b.textContent='保存';
+    flash('上传失败：'+e.message);
+  });
+});
+$('btnOut').addEventListener('click', function(){
+  if(!S.user) return leaveGame();
+  var b=this; b.textContent='…';
+  uploadSave().catch(function(){}).then(function(){
+    b.textContent='退出';
+    leaveGame();
+  });
+});
+
+function flash(t){
+  var el=$('hudWho');
+  var old=el.textContent;
+  el.textContent=t;
+  setTimeout(function(){ if(el.textContent===t) el.textContent=old; }, 2600);
+}
+
+/* ---------- 登录 / 注册 ---------- */
+$('btnLogin').addEventListener('click', function(){ doAuth('login'); });
+$('btnReg').addEventListener('click', function(){ doAuth('reg'); });
+$('pass').addEventListener('keydown', function(e){ if(e.key==='Enter') doAuth('login'); });
+$('user').addEventListener('keydown', function(e){ if(e.key==='Enter') $('pass').focus(); });
+
+function doAuth(mode){
+  var u=$('user').value.trim(), p=$('pass').value;
+  if(!u){ setMsg('先填个玩家名'); return; }
+  if(!p){ setMsg('密码不能为空'); return; }
+  if(u.length>32){ setMsg('名字太长了（最多 32 字）'); return; }
+
+  busy(true, mode==='reg' ? '正在注册…' : '正在登录…');
+  passHash(u,p).then(function(h){
+    if(mode==='reg'){
+      return rpc('mc_register',{p_user:u,p_hash:h}).then(function(r){
+        if(!r||!r.ok){
+          var code=(r&&r.err)||'';
+          if(code==='exists') throw new Error('这个名字已经被注册了，直接点登录');
+          throw new Error('注册失败：'+code);
+        }
+        S.user=r.user||u; S.hash=h;
+        return afterAuth(true);
+      });
+    }
+    return rpc('mc_login',{p_user:u,p_hash:h}).then(function(r){
+      if(!r||!r.ok){
+        var code=(r&&r.err)||'';
+        if(code==='nouser') throw new Error('没有这个账号，请先点下面的“注册新账号”');
+        if(code==='badpass') throw new Error('密码不对');
+        throw new Error('登录失败：'+code);
+      }
+      S.user=r.user||u; S.hash=h;
+      return afterAuth(false);
+    });
+  }).then(function(){
+    busy(false,'');
+  }).catch(function(e){
+    busy(false,'');
+    setMsg(e.message||'出错了');
+  });
+}
+
+/* 登录成功后：比对本机 / 云端存档 */
+function afterAuth(isNew){
+  try{ localStorage.setItem(CFG.ls, JSON.stringify({u:S.user,h:S.hash})); }catch(e){}
+  setMsg('已登录，正在检查云存档…', true);
+
+  return Promise.all([
+    dumpWorlds().catch(function(){ return []; }),
+    rpc('mc_save_meta_get',{p_user:S.user,p_hash:S.hash,p_slot:CFG.slot}).catch(function(){ return {ok:false}; })
+  ]).then(function(res){
+    var local=res[0]||[];
+    var meta=res[1]||{};
+    var hasLocal=local.length>0;
+    var hasCloud=!!(meta && !meta.empty);
+
+    if(myMetaOverride){ hasCloud=false; }
+
+    if(!hasCloud && !hasLocal){
+      setMsg(isNew?'注册成功！直接进入游戏吧':'登录成功，正在进入…', true);
+      return enterGame();
+    }
+    if(!hasCloud && hasLocal){
+      setMsg('第一次用云存档，正在把本机存档传上去…', true);
+      return uploadSave().then(function(){ enterGame(); })
+        .catch(function(e){ setMsg('上传失败：'+e.message); enterGame(); });
+    }
+    if(hasCloud && !hasLocal){
+      setMsg('正在从云端下载存档…', true);
+      return downloadSave().then(function(d){
+        if(!d) throw new Error('云端存档为空');
+        return restoreWorlds(d.items).then(function(){
+          setMsg('云端存档已恢复', true);
+          enterGame();
+        });
+      }).catch(function(e){
+        setMsg('下载失败：'+e.message);
+        askRestoreAnyway();
+      });
+    }
+    // 两边都有：让用户选
+    askConflict(meta, local);
+  });
+}
+var myMetaOverride=false;
+
+/* ---------- 存档冲突 / 失败选择 ---------- */
+function showModal(title, text, buttons){
+  $('modal').classList.remove('hidden');
+  $('modalTitle').textContent=title;
+  $('modalText').innerHTML=text;
+  $('modalSpin').classList.add('hidden');
+  var box=$('modalBtns');
+  box.innerHTML='';
+  (buttons||[]).forEach(function(b){
+    var el=document.createElement('button');
+    el.className='btn'+(b.sec?' sec':'');
+    el.textContent=b.label;
+    el.addEventListener('click',function(){
+      $('modal').classList.add('hidden');
+      box.innerHTML='';
+      b.fn && b.fn();
+    });
+    box.appendChild(el);
+  });
+}
+function hideModal(){ $('modal').classList.add('hidden'); }
+
+function askConflict(meta, local){
+  var cloudSize=fmtSize(meta.size||0), cloudTime=fmtTime(meta.updated);
+  var localSize=fmtSize(local.reduce(function(n,r){ return n + (r[1]?r[1].length:0); },0)*0.75);
+  showModal('发现存档',
+    '云端：<span class="time">'+cloudTime+'</span> · '+cloudSize+'<br>'+
+    '本机：'+localSize+' · 本地世界 '+local.length+' 个文件<br><br>'+
+    '要用哪一份？选中的会覆盖另一边。',
+    [
+      {label:'使用云端存档', fn:function(){
+        setLoading('正在下载云端存档…');
+        downloadSave().then(function(d){
+          if(!d) throw new Error('云端存档为空');
+          return restoreWorlds(d.items).then(function(){ hideModal(); enterGame(); });
+        }).catch(function(e){ hideModal(); setMsg('下载失败：'+e.message); });
+      }},
+      {label:'用本机存档覆盖云端', sec:true, fn:function(){
+        setLoading('正在上传本机存档…');
+        uploadSave().then(function(){ hideModal(); enterGame(); })
+          .catch(function(e){ hideModal(); setMsg('上传失败：'+e.message); enterGame(); });
+      }},
+      {label:'取消', sec:true, fn:function(){ hideModal(); setMsg(''); }}
+    ]);
+}
+
+function askRestoreAnyway(){
+  showModal('下载失败','云端存档拉取不完整，可以先玩本机存档。',
+    [{label:'仍然进入游戏', fn:function(){ hideModal(); enterGame(); }},
+     {label:'重试', sec:true, fn:function(){ hideModal(); afterAuth(false); }}]);
+}
+function setLoading(t){
+  $('modal').classList.remove('hidden');
+  $('modalTitle').textContent='请稍候';
+  $('modalText').textContent=t;
+  $('modalSpin').classList.remove('hidden');
+  $('modalBtns').innerHTML='';
+}
+
+/* ---------- 自动恢复登录 ---------- */
+(function boot(){
+  var raw=null;
+  try{ raw=localStorage.getItem(CFG.ls); }catch(e){}
+  if(!raw) return;
+  var auth=null;
+  try{ auth=JSON.parse(raw); }catch(e){}
+  if(!auth||!auth.u||!auth.h) return;
+  S.user=auth.u; S.hash=auth.h;
+  rpc('mc_save_list',{p_user:S.user,p_hash:S.hash}).then(function(r){
+    if(r&&r.ok){ setMsg('欢迎回来，'+S.user, true); afterAuth(false); }
+    else { S.user=''; S.hash=''; }
+  }).catch(function(){ /* 网络问题就留在登录页 */ S.user=''; S.hash=''; });
+})();
+
+/* 页面隐藏时保存一次 */
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden && S.user && !S.syncing) autoSync(false);
+});
+
+/* iframe 加载提示 */
+$('frame').addEventListener('load', function(){
+  S.dirty=false;
+});
+</script>
+</body>
+</html>
