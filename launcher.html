@@ -115,7 +115,7 @@
     <button class="mini" id="btnSync">保存</button>
     <button class="mini" id="btnOut">退出</button>
   </div>
-  <iframe id="frame" src="index.html" allow="fullscreen; autoplay; clipboard-write; gamepad" allowfullscreen></iframe>
+  <iframe id="frame" src="Eaglercraft_IR_1.12.2.html" allow="fullscreen; autoplay; clipboard-write; gamepad" allowfullscreen></iframe>
 </div>
 
 <div id="modal" class="hidden">
@@ -365,7 +365,7 @@ function leaveGame(){
   if(S.timer){ clearInterval(S.timer); S.timer=0; }
   $('gameWrap').classList.add('hidden');
   $('loginScreen').classList.remove('hidden');
-  $('frame').src='index.html';
+  $('frame').src='Eaglercraft_IR_1.12.2.html';
   S.user=''; S.hash=''; S.lastSync=0;
   try{ localStorage.removeItem(CFG.ls); }catch(e){}
   $('user').value=''; $('pass').value='';
